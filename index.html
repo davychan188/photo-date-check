@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>相片拍攝日期</title>
+  <style>
+    :root {
+      --bg: #f3efe6;
+      --bg-accent: #e8e1d3;
+      --surface: #fffcf7;
+      --surface-2: #f7f2e8;
+      --ink: #1c1915;
+      --ink-soft: #4a453d;
+      --muted: #6f675c;
+      --line: #ddd4c4;
+      --line-strong: #c9beab;
+      --accent: #1e4a38;
+      --accent-hover: #16382a;
+      --accent-soft: #e4efe8;
+      --warn: #8a3b12;
+      --warn-bg: #f8eadf;
+      --shadow: 0 1px 2px rgba(28, 25, 21, 0.06), 0 8px 24px rgba(28, 25, 21, 0.06);
+      --radius: 14px;
+      --tap: 44px;
+      --font: "PingFang HK", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", "Hiragino Sans CNS", system-ui, sans-serif;
+      --mono: "SF Mono", "Menlo", "PMingLiU", ui-monospace, monospace;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(1200px 500px at 0% -10%, #efe8d8 0%, transparent 60%),
+        var(--bg);
+      color: var(--ink);
+      min-height: 100dvh;
+      line-height: 1.45;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    button, input, select { font-family: inherit; }
+
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: calc(20px + var(--safe-top)) calc(20px + var(--safe-right)) calc(40px + var(--safe-bottom)) calc(20px + var(--safe-left));
+    }
+
+    header.app-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px 24px;
+      margin-bottom: 20px;
+    }
+
+    .brand h1 {
+      margin: 0 0 4px;
+      font-size: 1.55rem;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+    }
+
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: var(--tap);
+      padding: 0 16px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      text-decoration: none;
+      color: inherit;
+      background: var(--surface);
+      border-color: var(--line-strong);
+      box-shadow: 0 1px 0 rgba(255,255,255,0.7) inset;
+    }
+    .btn:hover { background: #fff; }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      outline-offset: 2px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #f6f3ec;
+      border-color: transparent;
+      box-shadow: none;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--line);
+      box-shadow: none;
+      color: var(--ink-soft);
+    }
+    .btn-ghost:hover { background: var(--surface); }
+    .btn[disabled] { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+    }
+
+    .stats {
+      font-size: 0.95rem;
+      color: var(--ink-soft);
+    }
+    .stats strong { color: var(--ink); font-weight: 650; }
+    .stats .warn-count { color: var(--warn); font-weight: 650; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      align-items: center;
+    }
+
+    .control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: var(--tap);
+    }
+    .control label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .control select {
+      min-height: var(--tap);
+      min-width: 160px;
+      padding: 0 32px 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%234a453d' d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E") no-repeat right 12px center;
+      appearance: none;
+      -webkit-appearance: none;
+      color: var(--ink);
+      font-size: 0.92rem;
+    }
+    .control select:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      outline-offset: 2px;
+    }
+
+    .seg {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg button {
+      min-height: var(--tap);
+      padding: 0 12px;
+      border: 0;
+      background: transparent;
+      border-radius: 8px;
+      color: var(--ink-soft);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg button[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(28,25,21,0.08);
+    }
+
+    .progress {
+      display: none;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .progress.visible { display: block; }
+    .progress-bar {
+      margin-top: 6px;
+      height: 6px;
+      background: var(--bg-accent);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-bar > span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: var(--accent);
+      border-radius: inherit;
+      transition: width 0.15s linear;
+    }
+
+    .drop-hint {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .empty {
+      text-align: center;
+      padding: 56px 20px;
+      border: 1.5px dashed var(--line-strong);
+      border-radius: var(--radius);
+      background: color-mix(in srgb, var(--surface) 70%, transparent);
+      color: var(--ink-soft);
+    }
+    .empty h2 {
+      margin: 0 0 8px;
+      font-size: 1.15rem;
+      color: var(--ink);
+      font-weight: 650;
+    }
+    .empty p { margin: 0 auto 8px; max-width: 34em; color: var(--muted); }
+    body.dragover .empty,
+    body.dragover .grid {
+      outline: 3px dashed var(--accent);
+      outline-offset: 6px;
+      border-radius: var(--radius);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 14px;
+    }
+    @media (min-width: 720px) {
+      .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      padding: 0;
+      width: 100%;
+      color: inherit;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card:hover { border-color: var(--line-strong); }
+    .card:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent);
+      outline-offset: 2px;
+    }
+
+    .thumb {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      background: #d9d1c3;
+      overflow: hidden;
+    }
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb .placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding: 12px;
+      text-align: center;
+    }
+    .thumb .placeholder svg { opacity: 0.55; }
+
+    .card-body {
+      padding: 10px 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-height: 72px;
+    }
+    .filename {
+      font-size: 0.82rem;
+      font-weight: 600;
+      word-break: break-all;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+    .shot-date {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .shot-date.missing {
+      font-family: var(--font);
+      color: var(--warn);
+      letter-spacing: 0;
+    }
+    .file-date {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    dialog.preview {
+      width: min(960px, calc(100vw - 24px));
+      max-width: 960px;
+      max-height: calc(100dvh - 24px);
+      border: 0;
+      padding: 0;
+      background: transparent;
+      overflow: auto;
+    }
+    dialog.preview::backdrop {
+      background: rgba(22, 18, 14, 0.78);
+    }
+    .preview-sheet {
+      background: var(--surface);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - 24px);
+    }
+    .preview-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .preview-toolbar .nav {
+      display: flex;
+      gap: 6px;
+    }
+    .preview-stage {
+      background: #1c1915;
+      min-height: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      position: relative;
+    }
+    .preview-stage img {
+      max-width: 100%;
+      max-height: min(68dvh, 720px);
+      object-fit: contain;
+      display: block;
+    }
+    .preview-stage .placeholder {
+      color: #d8d0c3;
+      text-align: center;
+      padding: 32px 16px;
+    }
+    .preview-info {
+      padding: 16px 18px 18px;
+      display: grid;
+      gap: 8px;
+    }
+    .preview-info .name {
+      font-weight: 650;
+      word-break: break-all;
+    }
+    .preview-date {
+      font-size: 1.25rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--accent);
+    }
+    .preview-date.missing {
+      font-family: var(--font);
+      color: var(--warn);
+      font-size: 1.1rem;
+    }
+    .preview-sub {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    @media (max-width: 640px) {
+      .wrap { padding-left: calc(14px + var(--safe-left)); padding-right: calc(14px + var(--safe-right)); }
+      .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+      .brand h1 { font-size: 1.35rem; }
+      .control { width: 100%; }
+      .control select { flex: 1; min-width: 0; width: 100%; }
+      .preview-date { font-size: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="app-head">
+      <div class="brand">
+        <h1>相片拍攝日期</h1>
+        <p>喺呢部裝置本地睇 EXIF 拍攝日期，相片唔會上傳到伺服器。</p>
+      </div>
+      <div class="toolbar">
+        <input class="sr-only" type="file" id="pickFiles" accept="image/*,.heic,.heif,.jpg,.jpeg,.png,.webp" multiple>
+        <input class="sr-only" type="file" id="pickFolder" accept="image/*,.heic,.heif,.jpg,.jpeg,.png,.webp" webkitdirectory directory multiple>
+        <label class="btn btn-primary" for="pickFiles">選擇相片</label>
+        <label class="btn" for="pickFolder" id="folderBtn">選擇資料夾</label>
+        <button type="button" class="btn" id="exportBtn" disabled title="匯出目前顯示嘅相片清單（跟住而家嘅篩選同排序）">匯出 Excel</button>
+        <button type="button" class="btn btn-ghost" id="clearBtn" disabled>清除</button>
+      </div>
+    </header>
+
+    <section class="panel" aria-label="載入狀況同排序">
+      <div class="meta-row">
+        <div class="stats" id="stats">尚未載入相片</div>
+        <div class="controls">
+          <div class="control">
+            <label for="sortSelect">排序</label>
+            <select id="sortSelect">
+              <option value="date-asc" selected>拍攝日期（由舊至新）</option>
+              <option value="date-desc">拍攝日期（由新至舊）</option>
+              <option value="name">檔案名稱</option>
+            </select>
+          </div>
+          <div class="control">
+            <span class="sr-only" id="filterLabel">篩選</span>
+            <div class="seg" role="group" aria-labelledby="filterLabel">
+              <button type="button" data-filter="all" aria-pressed="true">全部</button>
+              <button type="button" data-filter="dated" aria-pressed="false">有拍攝日期</button>
+              <button type="button" data-filter="undated" aria-pressed="false">無拍攝日期</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="progress" id="progress" aria-live="polite">
+        <div id="progressText">正在讀取相片…</div>
+        <div class="progress-bar"><span id="progressBar"></span></div>
+      </div>
+      <p class="drop-hint">電腦可以將相片或資料夾拖入呢個頁面。iPad 請用「選擇相片」，一次過揀多張；部分瀏覽器未必支援選擇整個資料夾。</p>
+    </section>
+
+    <main>
+      <div class="empty" id="empty">
+        <h2>尚未載入相片</h2>
+        <p>揀相片或資料夾之後，呢度會顯示縮圖、檔案名稱，同 EXIF 拍攝日期（優先用 DateTimeOriginal）。如果相片無拍攝日期，會清楚標示「無拍攝日期」，唔會將檔案修改日期當成拍攝日期。</p>
+      </div>
+      <div class="grid" id="grid" hidden></div>
+    </main>
+  </div>
+
+  <dialog class="preview" id="preview" aria-labelledby="previewName">
+    <div class="preview-sheet">
+      <div class="preview-toolbar">
+        <div class="nav">
+          <button type="button" class="btn" id="prevBtn" aria-label="上一張">上一張</button>
+          <button type="button" class="btn" id="nextBtn" aria-label="下一張">下一張</button>
+        </div>
+        <button type="button" class="btn btn-ghost" id="closePreview">關閉</button>
+      </div>
+      <div class="preview-stage" id="previewStage"></div>
+      <div class="preview-info">
+        <div class="name" id="previewName"></div>
+        <div id="previewDate"></div>
+        <div class="preview-sub" id="previewSub"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var IMAGE_RE = /\.(jpe?g|png|webp|heic|heif)$/i;
+    var SKIP_RE = /(^|\/)\._|^\.DS_Store$/i;
+    var BATCH = 8;
+
+    var photos = [];
+    var filter = "all";
+    var sortMode = "date-asc";
+    var visibleIds = [];
+    var previewIndex = -1;
+    var loading = false;
+
+    var pickFiles = document.getElementById("pickFiles");
+    var pickFolder = document.getElementById("pickFolder");
+    var clearBtn = document.getElementById("clearBtn");
+    var exportBtn = document.getElementById("exportBtn");
+    var statsEl = document.getElementById("stats");
+    var sortSelect = document.getElementById("sortSelect");
+    var progressEl = document.getElementById("progress");
+    var progressText = document.getElementById("progressText");
+    var progressBar = document.getElementById("progressBar");
+    var emptyEl = document.getElementById("empty");
+    var gridEl = document.getElementById("grid");
+    var previewEl = document.getElementById("preview");
+    var previewStage = document.getElementById("previewStage");
+    var previewName = document.getElementById("previewName");
+    var previewDate = document.getElementById("previewDate");
+    var previewSub = document.getElementById("previewSub");
+    var prevBtn = document.getElementById("prevBtn");
+    var nextBtn = document.getElementById("nextBtn");
+
+    function pad(n) { return String(n).padStart(2, "0"); }
+
+    function formatFileDate(ms) {
+      if (!ms && ms !== 0) return "";
+      var d = new Date(ms);
+      if (isNaN(d.getTime())) return "";
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+        " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+    }
+
+    function formatExifDate(raw) {
+      if (!raw || typeof raw !== "string") return null;
+      var s = raw.trim().replace(/\0/g, "");
+      var m = s.match(/^(\d{4})[:\-\/](\d{2})[:\-\/](\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+      if (!m) return null;
+      var year = +m[1], month = +m[2], day = +m[3], hour = +m[4], minute = +m[5], second = +m[6];
+      if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+      if (hour > 23 || minute > 59 || second > 59) return null;
+      return m[1] + "-" + m[2] + "-" + m[3] + " " + m[4] + ":" + m[5] + ":" + m[6];
+    }
+
+    function asciiFromBytes(bytes, start, length) {
+      var end = Math.min(start + length, bytes.length);
+      var out = "";
+      for (var i = start; i < end; i++) {
+        var c = bytes[i];
+        if (c === 0) break;
+        if (c >= 32 && c < 127) out += String.fromCharCode(c);
+        else if (c >= 128) out += String.fromCharCode(c);
+      }
+      return out;
+    }
+
+    function utf8FromBytes(bytes, start, length) {
+      var slice = bytes.subarray(start, start + length);
+      try {
+        return new TextDecoder("utf-8", { fatal: false }).decode(slice);
+      } catch (e) {
+        return asciiFromBytes(bytes, start, length);
+      }
+    }
+
+    function parseTiffDates(bytes, tiffOffset) {
+      var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      if (tiffOffset + 8 > bytes.length) return null;
+      var b0 = bytes[tiffOffset];
+      var b1 = bytes[tiffOffset + 1];
+      var le = (b0 === 0x49 && b1 === 0x49);
+      var be = (b0 === 0x4D && b1 === 0x4D);
+      if (!le && !be) return null;
+      if (view.getUint16(tiffOffset + 2, le) !== 42) return null;
+
+      var typeSize = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8];
+
+      function safeU16(off) {
+        if (off < 0 || off + 2 > bytes.length) return 0;
+        return view.getUint16(off, le);
+      }
+      function safeU32(off) {
+        if (off < 0 || off + 4 > bytes.length) return 0;
+        return view.getUint32(off, le);
+      }
+
+      function readAscii(entryOffset, count) {
+        if (count < 1) return "";
+        var valueOff;
+        if (count <= 4) {
+          valueOff = entryOffset + 8;
+        } else {
+          valueOff = tiffOffset + safeU32(entryOffset + 8);
+        }
+        if (valueOff < 0 || valueOff >= bytes.length) return "";
+        return asciiFromBytes(bytes, valueOff, count);
+      }
+
+      function readIfd(ifdRel) {
+        var map = {};
+        var ifd = tiffOffset + ifdRel;
+        if (ifdRel <= 0 || ifd + 2 > bytes.length) return map;
+        var count = safeU16(ifd);
+        if (count > 256) return map;
+        for (var i = 0; i < count; i++) {
+          var e = ifd + 2 + i * 12;
+          if (e + 12 > bytes.length) break;
+          var tag = safeU16(e);
+          var type = safeU16(e + 2);
+          var cnt = safeU32(e + 4);
+          var size = (type < typeSize.length ? typeSize[type] : 1) * cnt;
+          if (type === 2) {
+            map[tag] = readAscii(e, cnt);
+          } else if (size <= 4) {
+            map[tag] = safeU32(e + 8);
+          } else {
+            map[tag] = safeU32(e + 8);
+          }
+        }
+        map.__next = safeU32(ifd + 2 + count * 12);
+        return map;
+      }
+
+      var ifd0Off = safeU32(tiffOffset + 4);
+      var ifd0 = readIfd(ifd0Off);
+      var exif = {};
+      if (ifd0[0x8769]) exif = readIfd(ifd0[0x8769]);
+
+      return {
+        dateTimeOriginal: formatExifDate(exif[0x9003] || ""),
+        dateTimeDigitized: formatExifDate(exif[0x9004] || ""),
+        dateTime: formatExifDate(ifd0[0x0132] || exif[0x0132] || "")
+      };
+    }
+
+    function pickDate(parsed) {
+      if (!parsed) return null;
+      return parsed.dateTimeOriginal || parsed.dateTimeDigitized || parsed.dateTime || null;
+    }
+
+    function parseJpegExif(bytes) {
+      if (bytes.length < 4 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) return null;
+      var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      var offset = 2;
+      var found = null;
+      while (offset + 4 <= bytes.length) {
+        if (bytes[offset] !== 0xFF) { offset++; continue; }
+        var marker = bytes[offset + 1];
+        if (marker === 0xDA || marker === 0xD9) break;
+        if (marker === 0x01 || (marker >= 0xD0 && marker <= 0xD8)) { offset += 2; continue; }
+        var size = view.getUint16(offset + 2, false);
+        if (size < 2) break;
+        var segStart = offset + 4;
+        var segEnd = offset + 2 + size;
+        if (segEnd > bytes.length) break;
+        if (marker === 0xE1 && segStart + 6 <= bytes.length) {
+          var isExif =
+            bytes[segStart] === 0x45 && bytes[segStart + 1] === 0x78 &&
+            bytes[segStart + 2] === 0x69 && bytes[segStart + 3] === 0x66 &&
+            bytes[segStart + 4] === 0x00 && bytes[segStart + 5] === 0x00;
+          if (isExif) {
+            found = parseTiffDates(bytes, segStart + 6);
+            if (pickDate(found)) return found;
+          }
+        }
+        offset = segEnd;
+      }
+      return found;
+    }
+
+    function parsePngExif(bytes) {
+      if (bytes.length < 16) return null;
+      var sig = [137, 80, 78, 71, 13, 10, 26, 10];
+      for (var i = 0; i < 8; i++) if (bytes[i] !== sig[i]) return null;
+      var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      var offset = 8;
+      var found = null;
+      while (offset + 12 <= bytes.length) {
+        var len = view.getUint32(offset, false);
+        var type = asciiFromBytes(bytes, offset + 4, 4);
+        var dataStart = offset + 8;
+        var next = dataStart + len + 4;
+        if (len < 0 || dataStart + len > bytes.length) break;
+        if (type === "eXIf") {
+          found = parseTiffDates(bytes, dataStart);
+          if (pickDate(found)) return found;
+        }
+        if (type === "IEND") break;
+        offset = next;
+      }
+      return found;
+    }
+
+    function parseWebpExif(bytes) {
+      if (bytes.length < 16) return null;
+      if (asciiFromBytes(bytes, 0, 4) !== "RIFF" || asciiFromBytes(bytes, 8, 4) !== "WEBP") return null;
+      var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      var offset = 12;
+      var found = null;
+      while (offset + 8 <= bytes.length) {
+        var type = asciiFromBytes(bytes, offset, 4);
+        var size = view.getUint32(offset + 4, true);
+        var dataStart = offset + 8;
+        if (dataStart + size > bytes.length) break;
+        if (type === "EXIF") {
+          var start = dataStart;
+          if (dataStart + 6 <= bytes.length &&
+              bytes[dataStart] === 0x45 && bytes[dataStart + 1] === 0x78) {
+            start = dataStart + 6;
+          }
+          found = parseTiffDates(bytes, start);
+          if (pickDate(found)) return found;
+        }
+        offset = dataStart + size + (size % 2);
+      }
+      return found;
+    }
+
+    function isHeicLike(bytes) {
+      if (bytes.length < 12) return false;
+      if (asciiFromBytes(bytes, 4, 4) !== "ftyp") return false;
+      var brand = asciiFromBytes(bytes, 8, 4).toLowerCase();
+      return /^(heic|heix|heif|heim|heis|mif1|msf1|avif|hevc|hevx)$/.test(brand) ||
+        brand.indexOf("hei") === 0 || brand === "mif1" || brand === "msf1";
+    }
+
+    function findEmbeddedTiff(bytes) {
+      var sig = [0x45, 0x78, 0x69, 0x66, 0x00, 0x00];
+      var limit = bytes.length - 14;
+      var found = null;
+      for (var i = 0; i < limit; i++) {
+        if (bytes[i] !== 0x45) continue;
+        var ok = true;
+        for (var j = 1; j < 6; j++) {
+          if (bytes[i + j] !== sig[j]) { ok = false; break; }
+        }
+        if (!ok) continue;
+        var parsed = parseTiffDates(bytes, i + 6);
+        if (pickDate(parsed)) return parsed;
+        if (parsed && !found) found = parsed;
+      }
+      return found;
+    }
+
+    function parseXmpDates(bytes) {
+      var text = utf8FromBytes(bytes, 0, Math.min(bytes.length, 1024 * 1024));
+      if (text.indexOf("DateTimeOriginal") === -1 && text.indexOf("CreateDate") === -1 &&
+          text.indexOf("DateCreated") === -1) {
+        var start = text.indexOf("<x:xmpmeta");
+        if (start === -1) start = text.indexOf("<?xpacket");
+        if (start === -1) return null;
+      }
+      function extract(keys) {
+        for (var k = 0; k < keys.length; k++) {
+          var key = keys[k];
+          var re = new RegExp("(?:<" + key + "[^>]*>|" + key + '=")' + "([^<&\"]+)", "i");
+          var m = text.match(re);
+          if (m) {
+            var formatted = formatExifDate(m[1].replace("T", " "));
+            if (formatted) return formatted;
+          }
+        }
+        return null;
+      }
+      var original = extract(["exif:DateTimeOriginal", "exif:DateTimeDigitized", "xmp:CreateDate", "photoshop:DateCreated"]);
+      if (!original) return null;
+      return { dateTimeOriginal: original, dateTimeDigitized: null, dateTime: null };
+    }
+
+    function extractDatesFromBytes(bytes) {
+      var parsed = null;
+      if (bytes.length >= 3 && bytes[0] === 0xFF && bytes[1] === 0xD8) {
+        parsed = parseJpegExif(bytes);
+      } else if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50) {
+        parsed = parsePngExif(bytes);
+      } else if (asciiFromBytes(bytes, 0, 4) === "RIFF") {
+        parsed = parseWebpExif(bytes);
+      } else if (isHeicLike(bytes)) {
+        parsed = findEmbeddedTiff(bytes);
+      }
+      if (!pickDate(parsed)) {
+        var xmp = parseXmpDates(bytes);
+        if (pickDate(xmp)) parsed = xmp;
+        else if (!parsed) parsed = findEmbeddedTiff(bytes);
+      }
+      return parsed;
+    }
+
+    function fileKey(file) {
+      return [file.name, file.size, file.lastModified, file.webkitRelativePath || ""].join("|");
+    }
+
+    function isImageFile(file) {
+      if (!file || !file.name || SKIP_RE.test(file.name) || file.name.indexOf("._") === 0) return false;
+      if (IMAGE_RE.test(file.name)) return true;
+      if (file.type && /^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)) return true;
+      return false;
+    }
+
+
+
+    function yieldToUi() {
+      return new Promise(function (resolve) { setTimeout(resolve, 0); });
+    }
+
+    function readHead(file) {
+      var size = Math.min(file.size, 3 * 1024 * 1024);
+      return file.slice(0, size).arrayBuffer().then(function (buf) {
+        return new Uint8Array(buf);
+      });
+    }
+
+    function existingKeys() {
+      var set = {};
+      for (var i = 0; i < photos.length; i++) set[photos[i].key] = true;
+      return set;
+    }
+
+    function setProgress(done, total) {
+      if (!total) {
+        progressEl.classList.remove("visible");
+        return;
+      }
+      progressEl.classList.add("visible");
+      progressText.textContent = "正在讀取相片… " + done + " / " + total;
+      progressBar.style.width = Math.round((done / total) * 100) + "%";
+    }
+
+    function compareName(a, b) {
+      return a.name.localeCompare(b.name, "zh-Hant-HK", { numeric: true, sensitivity: "base" });
+    }
+
+    function sortedPhotos() {
+      var list = photos.slice();
+      if (filter === "dated") list = list.filter(function (p) { return !!p.shotDate; });
+      if (filter === "undated") list = list.filter(function (p) { return !p.shotDate; });
+
+      list.sort(function (a, b) {
+        if (sortMode === "name") return compareName(a, b);
+        var ad = a.shotDate || "";
+        var bd = b.shotDate || "";
+        if (!ad && !bd) return compareName(a, b);
+        if (!ad) return 1;
+        if (!bd) return -1;
+        if (ad === bd) return compareName(a, b);
+        return sortMode === "date-desc" ? (ad < bd ? 1 : -1) : (ad < bd ? -1 : 1);
+      });
+      return list;
+    }
+
+    function updateStats() {
+      var total = photos.length;
+      var missing = 0;
+      for (var i = 0; i < total; i++) if (!photos[i].shotDate) missing++;
+      var shown = total ? sortedPhotos().length : 0;
+      clearBtn.disabled = total === 0;
+      exportBtn.disabled = shown === 0;
+      if (total === 0) {
+        statsEl.innerHTML = "尚未載入相片";
+        return;
+      }
+      var html = "已載入 <strong>" + total + "</strong> 張";
+      if (missing) html += "，當中 <span class=\"warn-count\">" + missing + " 張無拍攝日期</span>";
+      else html += "，全部都有拍攝日期";
+      if (filter !== "all") html += "（目前顯示 " + shown + " 張）";
+      statsEl.innerHTML = html;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      });
+    }
+
+    function createCard(p) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "card";
+      btn.dataset.id = String(p.id);
+      var dateHtml = p.shotDate
+        ? '<div class="shot-date">' + escapeHtml(p.shotDate) + "</div>"
+        : '<div class="shot-date missing">無拍攝日期</div>';
+      var fileDateHtml = (!p.shotDate && p.fileDate)
+        ? '<div class="file-date">檔案日期：' + escapeHtml(p.fileDate) + "</div>"
+        : "";
+      btn.innerHTML =
+        '<div class="thumb"><img alt="" loading="lazy" decoding="async" src="' + escapeHtml(p.url) + '"></div>' +
+        '<div class="card-body">' +
+          '<div class="filename">' + escapeHtml(p.name) + "</div>" +
+          dateHtml + fileDateHtml +
+        "</div>";
+      var img = btn.querySelector("img");
+      if (img) {
+        img.addEventListener("error", function (ev) {
+          var wrap = ev.target.parentNode;
+          if (!wrap) return;
+          wrap.innerHTML = '<div class="placeholder"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-5.5-5.5L7 18"/></svg>呢個瀏覽器未能預覽此格式</div>';
+        }, { once: true });
+        img.addEventListener("load", function () { p.thumbOk = true; }, { once: true });
+      }
+      return btn;
+    }
+
+    function renderGrid() {
+      var list = sortedPhotos();
+      visibleIds = list.map(function (p) { return p.id; });
+      updateStats();
+
+      if (photos.length === 0) {
+        emptyEl.hidden = false;
+        gridEl.hidden = true;
+        gridEl.innerHTML = "";
+        return;
+      }
+      emptyEl.hidden = true;
+      gridEl.hidden = false;
+
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < list.length; i++) frag.appendChild(createCard(list[i]));
+      gridEl.innerHTML = "";
+      gridEl.appendChild(frag);
+    }
+
+    function photoById(id) {
+      for (var i = 0; i < photos.length; i++) if (photos[i].id === id) return photos[i];
+      return null;
+    }
+
+    function openPreview(id) {
+      var list = sortedPhotos();
+      visibleIds = list.map(function (p) { return p.id; });
+      previewIndex = -1;
+      for (var i = 0; i < visibleIds.length; i++) if (visibleIds[i] === id) previewIndex = i;
+      if (previewIndex < 0) return;
+      drawPreview();
+      if (typeof previewEl.showModal === "function") previewEl.showModal();
+      else previewEl.setAttribute("open", "");
+    }
+
+    function drawPreview() {
+      var id = visibleIds[previewIndex];
+      var p = photoById(id);
+      if (!p) return;
+      previewName.textContent = p.name;
+      if (p.shotDate) {
+        previewDate.className = "preview-date";
+        previewDate.textContent = p.shotDate;
+      } else {
+        previewDate.className = "preview-date missing";
+        previewDate.textContent = "無拍攝日期";
+      }
+      var bits = [];
+      bits.push("檔案日期：" + (p.fileDate || "不明"));
+      if (p.sourceTag) bits.push("日期來源：" + p.sourceTag);
+      if (p.path) bits.push("路徑：" + p.path);
+      bits.push((previewIndex + 1) + " / " + visibleIds.length);
+      previewSub.textContent = bits.join("  ·  ");
+
+      previewStage.innerHTML = "";
+      var img = document.createElement("img");
+      img.alt = p.name;
+      img.src = p.url;
+      img.addEventListener("error", function () {
+        previewStage.innerHTML = '<div class="placeholder">呢個瀏覽器未能預覽此格式。<br>如果已讀到拍攝日期，日期仍然有效。</div>';
+      }, { once: true });
+      previewStage.appendChild(img);
+      prevBtn.disabled = previewIndex <= 0;
+      nextBtn.disabled = previewIndex >= visibleIds.length - 1;
+    }
+
+    function closePreview() {
+      if (previewEl.open) previewEl.close();
+    }
+
+    function stepPreview(delta) {
+      var next = previewIndex + delta;
+      if (next < 0 || next >= visibleIds.length) return;
+      previewIndex = next;
+      drawPreview();
+    }
+
+    function clearAll() {
+      for (var i = 0; i < photos.length; i++) {
+        if (photos[i].url) URL.revokeObjectURL(photos[i].url);
+      }
+      photos = [];
+      visibleIds = [];
+      previewIndex = -1;
+      pickFiles.value = "";
+      pickFolder.value = "";
+      closePreview();
+      setProgress(0, 0);
+      renderGrid();
+    }
+
+    var nextId = 1;
+
+    function sourceLabel(parsed) {
+      if (!parsed) return "";
+      if (parsed.dateTimeOriginal) return "DateTimeOriginal";
+      if (parsed.dateTimeDigitized) return "DateTimeDigitized";
+      if (parsed.dateTime) return "DateTime";
+      return "";
+    }
+
+
+    function xmlEscape(s) {
+      return String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "").replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c];
+      });
+    }
+
+    function strToU8(s) {
+      return new TextEncoder().encode(s);
+    }
+
+    var CRC_TABLE = (function () {
+      var t = new Uint32Array(256);
+      for (var i = 0; i < 256; i++) {
+        var c = i;
+        for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+
+    function crc32(u8) {
+      var c = 0xFFFFFFFF;
+      for (var i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function zipStore(files) {
+      var chunks = [], central = [], offset = 0;
+      for (var i = 0; i < files.length; i++) {
+        var nameBytes = strToU8(files[i].name);
+        var data = typeof files[i].data === "string" ? strToU8(files[i].data) : files[i].data;
+        var crc = crc32(data);
+        var loc = new Uint8Array(30 + nameBytes.length);
+        var v = new DataView(loc.buffer);
+        v.setUint32(0, 0x04034b50, true);
+        v.setUint16(4, 20, true);
+        v.setUint16(6, 0x0800, true);
+        v.setUint32(14, crc, true);
+        v.setUint32(18, data.length, true);
+        v.setUint32(22, data.length, true);
+        v.setUint16(26, nameBytes.length, true);
+        loc.set(nameBytes, 30);
+        chunks.push(loc, data);
+        var cen = new Uint8Array(46 + nameBytes.length);
+        var cv = new DataView(cen.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        cen.set(nameBytes, 46);
+        central.push(cen);
+        offset += loc.length + data.length;
+      }
+      var cenSize = 0;
+      for (var j = 0; j < central.length; j++) cenSize += central[j].length;
+      var eocd = new Uint8Array(22);
+      var ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, cenSize, true);
+      ev.setUint32(16, offset, true);
+      var parts = chunks.concat(central);
+      parts.push(eocd);
+      var total = 0;
+      for (var p = 0; p < parts.length; p++) total += parts[p].length;
+      var out = new Uint8Array(total);
+      var o = 0;
+      for (var q = 0; q < parts.length; q++) { out.set(parts[q], o); o += parts[q].length; }
+      return out;
+    }
+
+    function colLetter(n) {
+      var s = "";
+      while (n > 0) {
+        var r = (n - 1) % 26;
+        s = String.fromCharCode(65 + r) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    }
+
+    function splitShotDate(shot) {
+      if (!shot) return { date: "", time: "" };
+      var m = String(shot).match(/^(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}:\d{2}))?/);
+      if (!m) return { date: shot, time: "" };
+      return { date: m[1], time: m[2] || "" };
+    }
+
+    function filterLabel() {
+      if (filter === "dated") return "有拍攝日期";
+      if (filter === "undated") return "無拍攝日期";
+      return "全部";
+    }
+
+    function inlineCell(ref, text, style) {
+      var s = style ? ' s="' + style + '"' : "";
+      return "<c r=\"" + ref + "\" t=\"inlineStr\"" + s + "><is><t xml:space=\"preserve\">" + xmlEscape(text) + "</t></is></c>";
+    }
+
+    function buildPhotoXlsx(list) {
+      var headers = ["序號", "檔名", "相對路徑", "拍攝日期", "拍攝時間", "拍攝日期時間", "無拍攝日期", "檔案日期", "日期來源"];
+      var lastCol = colLetter(headers.length);
+      var now = formatFileDate(Date.now());
+      var note = "匯出時間：" + now + "  ·  範圍：目前顯示嘅相片（篩選：" + filterLabel() + "）  ·  共 " + list.length + " 張。拍攝日期取自 EXIF，依檔案記錄顯示，無做時區轉換。檔案日期係裝置入面嘅檔案日期，唔等於拍攝日期。";
+
+      var widths = [8, 36, 36, 14, 12, 22, 14, 22, 20];
+      var colsXml = "<cols>";
+      for (var w = 0; w < widths.length; w++) {
+        colsXml += '<col min="' + (w + 1) + '" max="' + (w + 1) + '" width="' + widths[w] + '" customWidth="1"/>';
+      }
+      colsXml += "</cols>";
+
+      var rows = [];
+      rows.push("<row r=\"1\" ht=\"22\" customHeight=\"1\">" + inlineCell("A1", "相片拍攝日期", 1) + "</row>");
+      rows.push("<row r=\"2\" ht=\"32\" customHeight=\"1\">" + inlineCell("A2", note, 2) + "</row>");
+
+      var headerCells = [];
+      for (var h = 0; h < headers.length; h++) {
+        headerCells.push(inlineCell(colLetter(h + 1) + "3", headers[h], 3));
+      }
+      rows.push("<row r=\"3\" ht=\"20\" customHeight=\"1\">" + headerCells.join("") + "</row>");
+
+      for (var i = 0; i < list.length; i++) {
+        var p = list[i];
+        var shot = splitShotDate(p.shotDate);
+        var missing = p.shotDate ? "否" : "是";
+        var style = p.shotDate ? 0 : 4;
+        var values = [
+          String(i + 1),
+          p.name || "",
+          p.path || "",
+          shot.date,
+          shot.time,
+          p.shotDate || "",
+          missing,
+          p.fileDate || "",
+          p.shotDate ? (p.sourceTag || "") : ""
+        ];
+        var cells = [];
+        for (var c = 0; c < values.length; c++) {
+          var st = (c === 6 && !p.shotDate) ? 4 : (c === 0 ? 5 : style);
+          cells.push(inlineCell(colLetter(c + 1) + String(i + 4), values[c], st));
+        }
+        rows.push("<row r=\"" + (i + 4) + "\">" + cells.join("") + "</row>");
+      }
+
+      var lastRow = 3 + list.length;
+      var dim = "A1:" + lastCol + lastRow;
+      var sheet =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        "<dimension ref=\"" + dim + "\"/>" +
+        "<sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"3\" topLeftCell=\"A4\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>" +
+        "<sheetFormatPr defaultRowHeight=\"16\"/>" +
+        colsXml +
+        "<sheetData>" + rows.join("") + "</sheetData>" +
+        (list.length ? "<autoFilter ref=\"A3:" + lastCol + lastRow + "\"/>" : "") +
+        "<mergeCells count=\"2\"><mergeCell ref=\"A1:" + lastCol + "1\"/><mergeCell ref=\"A2:" + lastCol + "2\"/></mergeCells>" +
+        "</worksheet>";
+
+      var contentTypes =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        "</Types>";
+
+      var rels =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        "</Relationships>";
+
+      var wbRels =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        "</Relationships>";
+
+      var workbook =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        "<sheets><sheet name=\"相片拍攝日期\" sheetId=\"1\" r:id=\"rId1\"/></sheets>" +
+        "</workbook>";
+
+      var styles =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        "<fonts count=\"4\">" +
+        '<font><sz val="11"/><name val="Calibri"/><charset val="136"/></font>' +
+        '<font><b/><sz val="14"/><color rgb="FF1C1915"/><name val="Calibri"/><charset val="136"/></font>' +
+        '<font><sz val="10"/><color rgb="FF6F675C"/><name val="Calibri"/><charset val="136"/></font>' +
+        '<font><b/><sz val="11"/><color rgb="FFFFFCF7"/><name val="Calibri"/><charset val="136"/></font>' +
+        "</fonts>" +
+        "<fills count=\"4\">" +
+        '<fill><patternFill patternType="none"/></fill>' +
+        '<fill><patternFill patternType="gray125"/></fill>' +
+        '<fill><patternFill patternType="solid"><fgColor rgb="FF1E4A38"/><bgColor indexed="64"/></patternFill></fill>' +
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFF8EADF"/><bgColor indexed="64"/></patternFill></fill>' +
+        "</fills>" +
+        "<borders count=\"2\">" +
+        "<border><left/><right/><top/><bottom/><diagonal/></border>" +
+        '<border><left style="thin"><color rgb="FFDDD4C4"/></left><right style="thin"><color rgb="FFDDD4C4"/></right><top style="thin"><color rgb="FFDDD4C4"/></top><bottom style="thin"><color rgb="FFDDD4C4"/></bottom><diagonal/></border>' +
+        "</borders>" +
+        '<cellStyleXfs count="1"><xf/></cellStyleXfs>' +
+        '<cellXfs count="6">' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+        '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf>' +
+        '<xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+        '<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+        "</cellXfs>" +
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+        "</styleSheet>";
+
+      return zipStore([
+        { name: "[Content_Types].xml", data: contentTypes },
+        { name: "_rels/.rels", data: rels },
+        { name: "xl/workbook.xml", data: workbook },
+        { name: "xl/_rels/workbook.xml.rels", data: wbRels },
+        { name: "xl/styles.xml", data: styles },
+        { name: "xl/worksheets/sheet1.xml", data: sheet }
+      ]);
+    }
+
+    function exportExcel() {
+      var list = sortedPhotos();
+      if (!list.length) return;
+      var stamp = formatFileDate(Date.now()).slice(0, 10);
+      var fname = "相片拍攝日期_" + stamp;
+      if (filter === "dated") fname += "_有拍攝日期";
+      if (filter === "undated") fname += "_無拍攝日期";
+      fname += ".xlsx";
+      var bytes = buildPhotoXlsx(list);
+      var blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+    }
+
+    var loadQueue = Promise.resolve();
+
+    function addFiles(fileList) {
+      var snapshot = [];
+      if (fileList && fileList.length) {
+        for (var i = 0; i < fileList.length; i++) snapshot.push(fileList[i]);
+      }
+      loadQueue = loadQueue.then(function () { return addFilesInner(snapshot); }).catch(function (err) { console.error(err); });
+      return loadQueue;
+    }
+
+    async function addFilesInner(fileList) {
+      if (!fileList || !fileList.length) return;
+      var incoming = [];
+      for (var i = 0; i < fileList.length; i++) {
+        if (isImageFile(fileList[i])) incoming.push(fileList[i]);
+      }
+      if (!incoming.length) {
+        if (!photos.length) {
+          statsEl.innerHTML = "揀咗檔案，但未找到支援嘅相片（JPEG、PNG、WebP、HEIC/HEIF）。";
+        }
+        return;
+      }
+
+      var seen = existingKeys();
+      var unique = [];
+      for (var j = 0; j < incoming.length; j++) {
+        var key = fileKey(incoming[j]);
+        if (seen[key]) continue;
+        seen[key] = true;
+        unique.push(incoming[j]);
+      }
+      if (!unique.length) {
+        statsEl.innerHTML = "所選相片已經載入。已載入 <strong>" + photos.length + "</strong> 張。";
+        return;
+      }
+
+      loading = true;
+      clearBtn.disabled = true;
+      var total = unique.length;
+      var done = 0;
+      setProgress(0, total);
+
+      for (var start = 0; start < unique.length; start += BATCH) {
+        var batch = unique.slice(start, start + BATCH);
+        await Promise.all(batch.map(async function (file) {
+          var parsed = null;
+          try {
+            var bytes = await readHead(file);
+            parsed = extractDatesFromBytes(bytes);
+          } catch (err) {
+            parsed = null;
+          }
+          var shot = pickDate(parsed);
+          var url = URL.createObjectURL(file);
+          var rel = file.webkitRelativePath || "";
+          photos.push({
+            id: nextId++,
+            key: fileKey(file),
+            name: file.name,
+            path: rel && rel !== file.name ? rel : "",
+            size: file.size,
+            fileDate: formatFileDate(file.lastModified),
+            shotDate: shot,
+            sourceTag: sourceLabel(parsed),
+            url: url,
+            thumbOk: false
+          });
+        }));
+        done = Math.min(start + BATCH, total);
+        setProgress(done, total);
+        updateStats();
+        emptyEl.hidden = true;
+        gridEl.hidden = false;
+        var have = {};
+        var existingCards = gridEl.querySelectorAll(".card");
+        for (var c = 0; c < existingCards.length; c++) have[existingCards[c].dataset.id] = true;
+        var frag = document.createDocumentFragment();
+        for (var k = 0; k < photos.length; k++) {
+          if (!have[String(photos[k].id)]) frag.appendChild(createCard(photos[k]));
+        }
+        if (frag.childNodes.length) gridEl.appendChild(frag);
+        await yieldToUi();
+      }
+
+      loading = false;
+      setProgress(0, 0);
+      renderGrid();
+    }
+
+    pickFiles.addEventListener("change", function (e) {
+      addFiles(e.target.files);
+      pickFiles.value = "";
+    });
+    pickFolder.addEventListener("change", function (e) {
+      addFiles(e.target.files);
+      pickFolder.value = "";
+    });
+    clearBtn.addEventListener("click", function () {
+      if (loading) return;
+      clearAll();
+    });
+    exportBtn.addEventListener("click", function () {
+      exportExcel();
+    });
+    sortSelect.addEventListener("change", function () {
+      sortMode = sortSelect.value;
+      renderGrid();
+    });
+    document.querySelectorAll(".seg button").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        filter = btn.getAttribute("data-filter");
+        document.querySelectorAll(".seg button").forEach(function (b) {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        });
+        renderGrid();
+      });
+    });
+
+    gridEl.addEventListener("click", function (e) {
+      var card = e.target.closest(".card");
+      if (!card) return;
+      openPreview(Number(card.dataset.id));
+    });
+    document.getElementById("closePreview").addEventListener("click", closePreview);
+    prevBtn.addEventListener("click", function () { stepPreview(-1); });
+    nextBtn.addEventListener("click", function () { stepPreview(1); });
+    previewEl.addEventListener("click", function (e) {
+      if (e.target === previewEl) closePreview();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (!previewEl.open) return;
+      if (e.key === "Escape") closePreview();
+      if (e.key === "ArrowLeft") stepPreview(-1);
+      if (e.key === "ArrowRight") stepPreview(1);
+    });
+
+    var touchStartX = 0;
+    previewStage.addEventListener("touchstart", function (e) {
+      if (!e.changedTouches || !e.changedTouches.length) return;
+      touchStartX = e.changedTouches[0].clientX;
+    }, { passive: true });
+    previewStage.addEventListener("touchend", function (e) {
+      if (!e.changedTouches || !e.changedTouches.length) return;
+      var dx = e.changedTouches[0].clientX - touchStartX;
+      if (dx > 60) stepPreview(-1);
+      else if (dx < -60) stepPreview(1);
+    }, { passive: true });
+
+    ["dragenter", "dragover"].forEach(function (type) {
+      document.addEventListener(type, function (e) {
+        if (!e.dataTransfer) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        document.body.classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach(function (type) {
+      document.addEventListener(type, function () {
+        document.body.classList.remove("dragover");
+      });
+    });
+    document.addEventListener("drop", function (e) {
+      e.preventDefault();
+      if (!e.dataTransfer) return;
+      if (e.dataTransfer.items && typeof e.dataTransfer.items[0] !== "undefined" &&
+          e.dataTransfer.items[0].webkitGetAsEntry) {
+        collectDroppedItems(e.dataTransfer.items).then(function (files) {
+          if (files.length) addFiles(files);
+        });
+      } else if (e.dataTransfer.files && e.dataTransfer.files.length) {
+        addFiles(e.dataTransfer.files);
+      }
+    });
+
+    function readDir(dirEntry) {
+      return new Promise(function (resolve) {
+        var reader = dirEntry.createReader();
+        var all = [];
+        function next() {
+          reader.readEntries(function (entries) {
+            if (!entries.length) { resolve(all); return; }
+            all = all.concat(Array.prototype.slice.call(entries));
+            next();
+          }, function () { resolve(all); });
+        }
+        next();
+      });
+    }
+
+    function entryToFile(fileEntry) {
+      return new Promise(function (resolve) {
+        fileEntry.file(function (file) { resolve(file); }, function () { resolve(null); });
+      });
+    }
+
+    async function walkEntry(entry, acc) {
+      if (!entry) return;
+      if (entry.isFile) {
+        var file = await entryToFile(entry);
+        if (file) acc.push(file);
+        return;
+      }
+      if (entry.isDirectory) {
+        var children = await readDir(entry);
+        for (var i = 0; i < children.length; i++) await walkEntry(children[i], acc);
+      }
+    }
+
+    async function collectDroppedItems(items) {
+      var acc = [];
+      var entries = [];
+      for (var i = 0; i < items.length; i++) {
+        var item = items[i];
+        if (item.kind !== "file") continue;
+        var entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
+        if (entry) entries.push(entry);
+      }
+      for (var j = 0; j < entries.length; j++) await walkEntry(entries[j], acc);
+      return acc;
+    }
+
+    window.addEventListener("beforeunload", function () {
+      for (var i = 0; i < photos.length; i++) {
+        if (photos[i].url) URL.revokeObjectURL(photos[i].url);
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
