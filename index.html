@@ -331,12 +331,16 @@
     }
     .thumb .placeholder svg { opacity: 0.55; }
 
+    .card.is-mismatch {
+      border-color: #d7b09a;
+      box-shadow: 0 0 0 1px rgba(138, 59, 18, 0.28);
+    }
     .card-body {
       padding: 10px 11px 12px;
       display: flex;
       flex-direction: column;
       gap: 3px;
-      min-height: 72px;
+      min-height: 108px;
     }
     .filename {
       font-size: 0.82rem;
@@ -352,10 +356,35 @@
       font-weight: 600;
       letter-spacing: -0.01em;
     }
-    .shot-date.missing {
+    .shot-date.missing,
+    .stamp-date.muted {
       font-family: var(--font);
-      color: var(--warn);
+      color: var(--muted);
       letter-spacing: 0;
+      font-weight: 600;
+    }
+    .shot-date.missing { color: var(--warn); }
+    .stamp-date {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .stamp-date.pending { font-family: var(--font); color: var(--muted); letter-spacing: 0; }
+    .date-lbl {
+      font-family: var(--font);
+      font-weight: 650;
+      color: var(--muted);
+      letter-spacing: 0;
+      margin-right: 0.15em;
+    }
+    .mismatch-flag {
+      font-family: var(--font);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--warn);
+      line-height: 1.35;
     }
     .file-date {
       font-size: 0.75rem;
@@ -435,6 +464,23 @@
       color: var(--warn);
       font-size: 1.1rem;
     }
+    .preview-stamp {
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--ink-soft);
+    }
+    .preview-stamp.muted,
+    .preview-stamp.pending {
+      font-family: var(--font);
+      font-weight: 650;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+    .preview-mismatch {
+      font-weight: 700;
+      color: var(--warn);
+    }
     .preview-sub {
       color: var(--muted);
       font-size: 0.88rem;
@@ -485,6 +531,7 @@
               <button type="button" data-filter="all" aria-pressed="true">全部</button>
               <button type="button" data-filter="dated" aria-pressed="false">有拍攝日期</button>
               <button type="button" data-filter="undated" aria-pressed="false">無拍攝日期</button>
+              <button type="button" data-filter="mismatch" aria-pressed="false">日期不一致</button>
             </div>
           </div>
         </div>
@@ -493,13 +540,14 @@
         <div id="progressText">正在讀取相片…</div>
         <div class="progress-bar"><span id="progressBar"></span></div>
       </div>
-      <p class="drop-hint">電腦可以將相片或資料夾拖入呢個頁面。iPad 請用「選擇相片」，一次過揀多張；部分瀏覽器未必支援選擇整個資料夾。</p>
+      <p class="drop-hint">電腦可以將相片或資料夾拖入呢個頁面。iPad 請用「選擇相片」，一次過揀多張；部分瀏覽器未必支援選擇整個資料夾。讀取相片右下角印住嘅「畫面日期」建議用網頁版；用檔案直接開啟（file://）時，瀏覽器未必允許載入 OCR 元件。</p>
+      <p class="drop-hint" id="ocrHint" hidden></p>
     </section>
 
     <main>
       <div class="empty" id="empty">
         <h2>尚未載入相片</h2>
-        <p>揀相片或資料夾之後，呢度會顯示縮圖、檔案名稱，同 EXIF 拍攝日期（優先用 DateTimeOriginal）。如果相片無拍攝日期，會清楚標示「無拍攝日期」，唔會將檔案修改日期當成拍攝日期。</p>
+        <p>揀相片或資料夾之後，呢度會顯示縮圖、EXIF 拍攝日期，同相片右下角印住嘅畫面日期。如果畫面日期同拍攝日期唔一致，會清楚標示。相片只會喺你部裝置處理，唔會上傳。</p>
       </div>
       <div class="grid" id="grid" hidden></div>
     </main>
@@ -518,11 +566,14 @@
       <div class="preview-info">
         <div class="name" id="previewName"></div>
         <div id="previewDate"></div>
+        <div id="previewStamp"></div>
+        <div id="previewMismatch"></div>
         <div class="preview-sub" id="previewSub"></div>
       </div>
     </div>
   </dialog>
 
+  <script src="lib/tesseract/tesseract.min.js"></script>
   <script>
   (function () {
     "use strict";
@@ -553,7 +604,10 @@
     var previewStage = document.getElementById("previewStage");
     var previewName = document.getElementById("previewName");
     var previewDate = document.getElementById("previewDate");
+    var previewStamp = document.getElementById("previewStamp");
+    var previewMismatch = document.getElementById("previewMismatch");
     var previewSub = document.getElementById("previewSub");
+    var ocrHint = document.getElementById("ocrHint");
     var prevBtn = document.getElementById("prevBtn");
     var nextBtn = document.getElementById("nextBtn");
 
@@ -870,6 +924,7 @@
       var list = photos.slice();
       if (filter === "dated") list = list.filter(function (p) { return !!p.shotDate; });
       if (filter === "undated") list = list.filter(function (p) { return !p.shotDate; });
+      if (filter === "mismatch") list = list.filter(function (p) { return !!p.dateMismatch; });
 
       list.sort(function (a, b) {
         if (sortMode === "name") return compareName(a, b);
@@ -898,6 +953,14 @@
       var html = "已載入 <strong>" + total + "</strong> 張";
       if (missing) html += "，當中 <span class=\"warn-count\">" + missing + " 張無拍攝日期</span>";
       else html += "，全部都有拍攝日期";
+      var mismatch = 0, stampOk = 0, stampNone = 0;
+      for (var j = 0; j < total; j++) {
+        if (photos[j].dateMismatch) mismatch++;
+        if (photos[j].stampDate) stampOk++;
+        else if (photos[j].ocrStatus === "none" || photos[j].ocrStatus === "unsupported") stampNone++;
+      }
+      if (mismatch) html += "，<span class=\"warn-count\">" + mismatch + " 張畫面日期與拍攝日期不一致</span>";
+      if (stampOk || stampNone) html += "；已讀畫面日期 " + stampOk + " 張" + (stampNone ? "，" + stampNone + " 張讀不到" : "");
       if (filter !== "all") html += "（目前顯示 " + shown + " 張）";
       statsEl.innerHTML = html;
     }
@@ -908,24 +971,59 @@
       });
     }
 
+    function formatStampDisplay(p) {
+      if (!p.stampDate) return "";
+      return p.stampTime ? (p.stampDate + " " + p.stampTime) : p.stampDate;
+    }
+
+    function metaHtml(p) {
+      var shot = p.shotDate
+        ? '<div class="shot-date"><span class="date-lbl">拍攝日期</span> ' + escapeHtml(p.shotDate) + "</div>"
+        : '<div class="shot-date missing"><span class="date-lbl">拍攝日期</span> 無拍攝日期</div>';
+      var stamp;
+      if (p.ocrStatus === "pending" || p.ocrStatus === "running") {
+        stamp = '<div class="stamp-date pending"><span class="date-lbl">畫面日期</span> 讀取中…</div>';
+      } else if (p.stampDate) {
+        stamp = '<div class="stamp-date"><span class="date-lbl">畫面日期</span> ' + escapeHtml(formatStampDisplay(p)) + "</div>";
+      } else if (p.ocrStatus === "unavailable") {
+        stamp = '<div class="stamp-date muted"><span class="date-lbl">畫面日期</span> 未能啟動讀取</div>';
+      } else if (p.ocrStatus === "unsupported") {
+        stamp = '<div class="stamp-date muted"><span class="date-lbl">畫面日期</span> 讀不到畫面日期（此格式未能解像）</div>';
+      } else if (p.ocrStatus === "none") {
+        stamp = '<div class="stamp-date muted"><span class="date-lbl">畫面日期</span> 讀不到畫面日期</div>';
+      } else {
+        stamp = '<div class="stamp-date pending"><span class="date-lbl">畫面日期</span> 等待讀取…</div>';
+      }
+      var flag = p.dateMismatch ? '<div class="mismatch-flag">畫面日期與拍攝日期不一致</div>' : "";
+      var fileDate = (!p.shotDate && p.fileDate)
+        ? '<div class="file-date">檔案日期：' + escapeHtml(p.fileDate) + "</div>"
+        : "";
+      return shot + stamp + flag + fileDate;
+    }
+
+    function refreshCard(p) {
+      var card = gridEl.querySelector('.card[data-id="' + p.id + '"]');
+      if (!card) return;
+      card.className = "card" + (p.dateMismatch ? " is-mismatch" : "");
+      var body = card.querySelector(".card-body");
+      if (!body) return;
+      var name = body.querySelector(".filename");
+      var nameHtml = name ? name.outerHTML : '<div class="filename">' + escapeHtml(p.name) + "</div>";
+      body.innerHTML = nameHtml + metaHtml(p);
+    }
+
     function createCard(p) {
       var btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "card";
+      btn.className = "card" + (p.dateMismatch ? " is-mismatch" : "");
       btn.dataset.id = String(p.id);
-      var dateHtml = p.shotDate
-        ? '<div class="shot-date">' + escapeHtml(p.shotDate) + "</div>"
-        : '<div class="shot-date missing">無拍攝日期</div>';
-      var fileDateHtml = (!p.shotDate && p.fileDate)
-        ? '<div class="file-date">檔案日期：' + escapeHtml(p.fileDate) + "</div>"
-        : "";
       btn.innerHTML =
         '<div class="thumb"><img alt="" loading="lazy" decoding="async" src="' + escapeHtml(p.url) + '"></div>' +
         '<div class="card-body">' +
           '<div class="filename">' + escapeHtml(p.name) + "</div>" +
-          dateHtml + fileDateHtml +
+          metaHtml(p) +
         "</div>";
-      var img = btn.querySelector("img");
+            var img = btn.querySelector("img");
       if (img) {
         img.addEventListener("error", function (ev) {
           var wrap = ev.target.parentNode;
@@ -980,14 +1078,31 @@
       previewName.textContent = p.name;
       if (p.shotDate) {
         previewDate.className = "preview-date";
-        previewDate.textContent = p.shotDate;
+        previewDate.textContent = "拍攝日期  " + p.shotDate;
       } else {
         previewDate.className = "preview-date missing";
-        previewDate.textContent = "無拍攝日期";
+        previewDate.textContent = "拍攝日期  無拍攝日期";
+      }
+      if (p.stampDate) {
+        previewStamp.className = "preview-stamp";
+        previewStamp.textContent = "畫面日期  " + formatStampDisplay(p);
+      } else if (p.ocrStatus === "pending" || p.ocrStatus === "running" || !p.ocrStatus) {
+        previewStamp.className = "preview-stamp pending";
+        previewStamp.textContent = "畫面日期  讀取中…";
+      } else {
+        previewStamp.className = "preview-stamp muted";
+        previewStamp.textContent = "畫面日期  讀不到畫面日期";
+      }
+      if (p.dateMismatch) {
+        previewMismatch.className = "preview-mismatch";
+        previewMismatch.textContent = "畫面日期與拍攝日期不一致";
+      } else {
+        previewMismatch.className = "";
+        previewMismatch.textContent = "";
       }
       var bits = [];
       bits.push("檔案日期：" + (p.fileDate || "不明"));
-      if (p.sourceTag) bits.push("日期來源：" + p.sourceTag);
+      if (p.sourceTag) bits.push("拍攝日期來源：" + p.sourceTag);
       if (p.path) bits.push("路徑：" + p.path);
       bits.push((previewIndex + 1) + " / " + visibleIds.length);
       previewSub.textContent = bits.join("  ·  ");
@@ -1016,6 +1131,10 @@
     }
 
     function clearAll() {
+      ocrGen++;
+      ocrQueue = [];
+      ocrDone = 0;
+      ocrTotal = 0;
       for (var i = 0; i < photos.length; i++) {
         if (photos[i].url) URL.revokeObjectURL(photos[i].url);
       }
@@ -1129,14 +1248,448 @@
 
     function splitShotDate(shot) {
       if (!shot) return { date: "", time: "" };
-      var m = String(shot).match(/^(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}:\d{2}))?/);
+      var m = String(shot).match(/^(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}(?::\d{2})?))?/);
       if (!m) return { date: shot, time: "" };
       return { date: m[1], time: m[2] || "" };
     }
 
+    function validYmd(y, m, d) {
+      y = +y; m = +m; d = +d;
+      if (y < 1970 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+      var dt = new Date(y, m - 1, d);
+      return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+    }
+
+    function fmtYmd(y, m, d) {
+      return String(y) + "-" + pad(+m) + "-" + pad(+d);
+    }
+
+    function expandYear2(yy) {
+      yy = +yy;
+      return yy < 70 ? 2000 + yy : 1900 + yy;
+    }
+
+    function tidyOcrText(s) {
+      return String(s || "")
+        .replace(/[OoＤｏО]/g, "0")
+        .replace(/[Il|]/g, "1")
+        .replace(/[Ss]/g, "5")
+        .replace(/[—–−]/g, "-")
+        .replace(/[．。]/g, ".")
+        .replace(/[：]/g, ":")
+        .replace(/[／]/g, "/")
+        .replace(/年/g, "/")
+        .replace(/月/g, "/")
+        .replace(/[日號]/g, " ")
+        .replace(/[^\d/\-.: ]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function parseTwoDigitDate(a, b, c) {
+      a = +a; b = +b; c = +c;
+      var nowY = new Date().getFullYear();
+      function inWindow(y) { return y >= nowY - 6 && y <= nowY + 1; }
+      var cand = [];
+      if (b >= 1 && b <= 12) {
+        if (c >= 1 && c <= 31) cand.push({ y: expandYear2(a), m: b, d: c });
+        if (a >= 1 && a <= 31) cand.push({ y: expandYear2(c), m: b, d: a });
+      } else if (a >= 1 && a <= 12 && b >= 1 && b <= 31) {
+        cand.push({ y: expandYear2(c), m: a, d: b });
+      }
+      cand = cand.filter(function (x) { return validYmd(x.y, x.m, x.d); });
+      if (!cand.length) return null;
+      var win = cand.filter(function (x) { return inWindow(x.y); });
+      var pool = win.length ? win : cand;
+      if (pool.length > 1) {
+        pool.sort(function (p, q) { return Math.abs(p.y - nowY) - Math.abs(q.y - nowY); });
+      }
+      return fmtYmd(pool[0].y, pool[0].m, pool[0].d);
+    }
+
+    function parseStampText(raw) {
+      if (!raw) return null;
+      var s = tidyOcrText(raw);
+      if (!s) return null;
+      var time = "";
+      var tm = s.match(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?\b/);
+      if (tm) {
+        var hh = +tm[1], mm = +tm[2], ss = tm[3] != null ? +tm[3] : null;
+        if (hh <= 23 && mm <= 59 && (ss === null || ss <= 59)) {
+          time = pad(hh) + ":" + pad(mm) + (ss === null ? "" : ":" + pad(ss));
+        }
+      }
+      var date = null;
+      var ymd = s.match(/\b((?:19|20)\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/);
+      if (ymd && validYmd(ymd[1], ymd[2], ymd[3])) date = fmtYmd(ymd[1], ymd[2], ymd[3]);
+      if (!date) {
+        var dmy = s.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.]((?:19|20)\d{2})\b/);
+        if (dmy) {
+          var da = +dmy[1], mo = +dmy[2], y = dmy[3];
+          if (da > 12 && mo <= 12 && validYmd(y, mo, da)) date = fmtYmd(y, mo, da);
+          else if (mo > 12 && da <= 12 && validYmd(y, da, mo)) date = fmtYmd(y, da, mo);
+          else if (da <= 12 && mo <= 12 && validYmd(y, mo, da)) date = fmtYmd(y, mo, da);
+        }
+      }
+      if (!date) {
+        var two = s.match(/\b(\d{2})[\/\-.](\d{1,2})[\/\-.](\d{2})\b/);
+        if (two) date = parseTwoDigitDate(two[1], two[2], two[3]);
+      }
+      if (!date) return null;
+      return { date: date, time: time };
+    }
+
+    function datesMismatch(exifShot, stamp) {
+      if (!exifShot || !stamp || !stamp.date) return false;
+      var ex = splitShotDate(exifShot);
+      if (!ex.date) return false;
+      if (ex.date !== stamp.date) return true;
+      if (!stamp.time || !ex.time) return false;
+      var ep = ex.time.split(":");
+      var sp = stamp.time.split(":");
+      var n = Math.min(ep.length, sp.length);
+      for (var i = 0; i < n; i++) if (ep[i] !== sp[i]) return true;
+      return false;
+    }
+
+    function applyStampResult(p, stamp) {
+      p.stampDate = stamp ? stamp.date : "";
+      p.stampTime = stamp ? (stamp.time || "") : "";
+      p.ocrStatus = stamp ? "ok" : "none";
+      p.dateMismatch = datesMismatch(p.shotDate, stamp);
+    }
+
+    var ocrQueue = [];
+    var ocrRunning = false;
+    var ocrDone = 0;
+    var ocrTotal = 0;
+    var ocrGen = 0;
+    var ocrWorker = null;
+    var ocrWorkerPromise = null;
+    var ocrUnavailable = false;
+
+    function tessDir() {
+      var scripts = document.getElementsByTagName("script");
+      for (var i = 0; i < scripts.length; i++) {
+        var src = scripts[i].src;
+        if (src && /tesseract\.min\.js(\?|$)/.test(src)) return src.replace(/tesseract\.min\.js(\?.*)?$/, "");
+      }
+      try { return new URL("lib/tesseract/", document.baseURI || location.href).href; }
+      catch (e) { return "lib/tesseract/"; }
+    }
+
+    function ocrBlockedByFileProtocol() {
+      return location.protocol === "file:";
+    }
+
+    function showOcrHint(msg) {
+      if (!ocrHint) return;
+      ocrHint.hidden = !msg;
+      ocrHint.textContent = msg || "";
+    }
+
+    function setOcrProgress() {
+      if (loading) return;
+      if (!ocrTotal || ocrDone >= ocrTotal) {
+        if (!loading) setProgress(0, 0);
+        return;
+      }
+      progressEl.classList.add("visible");
+      progressText.textContent = "正在讀取畫面日期… 已讀 " + ocrDone + " / " + ocrTotal;
+      progressBar.style.width = Math.round((ocrDone / ocrTotal) * 100) + "%";
+    }
+
+    async function ensureOcrWorker() {
+      if (ocrUnavailable) throw new Error("ocr-unavailable");
+      if (ocrBlockedByFileProtocol()) {
+        ocrUnavailable = true;
+        showOcrHint("呢個瀏覽器用檔案直接開啟時，通常唔能載入 OCR 元件。請改用網頁版：https://davychan188.github.io/photo-date-check/");
+        throw new Error("ocr-file-protocol");
+      }
+      if (typeof Tesseract === "undefined" || !Tesseract.createWorker) {
+        ocrUnavailable = true;
+        showOcrHint("未能載入 OCR 元件。請用網頁版，或確認 lib/tesseract 檔案同呢個頁面一齊。");
+        throw new Error("ocr-missing");
+      }
+      if (ocrWorker) return ocrWorker;
+      if (ocrWorkerPromise) return ocrWorkerPromise;
+      var base = tessDir();
+      ocrWorkerPromise = Tesseract.createWorker("eng", 1, {
+        workerPath: base + "worker.min.js",
+        corePath: base,
+        langPath: base,
+        gzip: true,
+        workerBlobURL: true,
+        cacheMethod: "none",
+        logger: function () {}
+      }).then(function (w) {
+        return w.setParameters({
+          tessedit_char_whitelist: "0123456789/-.:年月日 ",
+          tessedit_pageseg_mode: "7"
+        }).then(function () { ocrWorker = w; return w; });
+      }).catch(function (err) {
+        ocrUnavailable = true;
+        ocrWorkerPromise = null;
+        showOcrHint("未能啟動畫面日期讀取。請用網頁版（GitHub Pages）再開一次。");
+        throw err;
+      });
+      return ocrWorkerPromise;
+    }
+
+    function isStampPixel(r, g, b) {
+      var yellow = r > 160 && g > 110 && (r + g) > b * 2 + 50;
+      var white = Math.min(r, g, b) > 200;
+      return yellow || white;
+    }
+
+    function cropRect(w, h, rightFrac, bottomFrac) {
+      var x0 = Math.floor(w * (1 - rightFrac));
+      var y0 = Math.floor(h * (1 - bottomFrac));
+      return { x: x0, y: y0, w: w - x0, h: h - y0 };
+    }
+
+    function findColorBBox(data, width, height) {
+      var minx = width, miny = height, maxx = 0, maxy = 0, count = 0;
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          var i = (y * width + x) * 4;
+          if (isStampPixel(data[i], data[i + 1], data[i + 2])) {
+            count++;
+            if (x < minx) minx = x;
+            if (y < miny) miny = y;
+            if (x > maxx) maxx = x;
+            if (y > maxy) maxy = y;
+          }
+        }
+      }
+      if (count < 30) return null;
+      var pad = 10;
+      minx = Math.max(0, minx - pad);
+      miny = Math.max(0, miny - pad);
+      maxx = Math.min(width, maxx + pad + 1);
+      maxy = Math.min(height, maxy + pad + 1);
+      return { x: minx, y: miny, w: maxx - minx, h: maxy - miny };
+    }
+
+    function processGray(canvas) {
+      var ctx = canvas.getContext("2d", { willReadFrequently: true });
+      var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      var d = img.data;
+      var hist = new Array(256);
+      for (var h = 0; h < 256; h++) hist[h] = 0;
+      var sum = 0, n = canvas.width * canvas.height;
+      for (var i = 0; i < d.length; i += 4) {
+        var gray = Math.round((d[i] + d[i + 1]) / 2);
+        d[i] = d[i + 1] = d[i + 2] = gray;
+        hist[gray]++;
+        sum += gray;
+      }
+      var lo = 0, acc = 0, hi = 255, acc2 = 0;
+      for (var a = 0; a < 256; a++) { acc += hist[a]; if (acc >= n * 0.02) { lo = a; break; } }
+      for (var b = 255; b >= 0; b--) { acc2 += hist[b]; if (acc2 >= n * 0.02) { hi = b; break; } }
+      if (hi <= lo) hi = lo + 1;
+      var invert = (sum / n) < 128;
+      var span = hi - lo;
+      for (var j = 0; j < d.length; j += 4) {
+        var v = d[j];
+        var t = v <= lo ? 0 : v >= hi ? 255 : Math.round((v - lo) * 255 / span);
+        if (invert) t = 255 - t;
+        d[j] = d[j + 1] = d[j + 2] = t;
+      }
+      ctx.putImageData(img, 0, 0);
+
+      var minx = canvas.width, miny = canvas.height, maxx = 0, maxy = 0, dark = 0;
+      var dd = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      for (var y = 0; y < canvas.height; y++) {
+        for (var x = 0; x < canvas.width; x++) {
+          if (dd[(y * canvas.width + x) * 4] < 80) {
+            dark++;
+            if (x < minx) minx = x;
+            if (y < miny) miny = y;
+            if (x > maxx) maxx = x;
+            if (y > maxy) maxy = y;
+          }
+        }
+      }
+      if (dark >= 20) {
+        var pad = 16;
+        minx = Math.max(0, minx - pad);
+        miny = Math.max(0, miny - pad);
+        maxx = Math.min(canvas.width, maxx + pad + 1);
+        maxy = Math.min(canvas.height, maxy + pad + 1);
+        var tw = maxx - minx, th = maxy - miny;
+        if (tw >= 40 && th >= 16 && (tw < canvas.width || th < canvas.height)) {
+          var tight = document.createElement("canvas");
+          tight.width = tw;
+          tight.height = th;
+          tight.getContext("2d").drawImage(canvas, minx, miny, tw, th, 0, 0, tw, th);
+          return tight;
+        }
+      }
+      return canvas;
+    }
+
+    function makeProcessedCrop(img, rect) {
+      if (rect.w < 8 || rect.h < 8) return null;
+      var scale = Math.max(3, Math.ceil(96 / rect.h));
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(rect.w * scale));
+      c.height = Math.max(1, Math.round(rect.h * scale));
+      var ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, c.width, c.height);
+      return processGray(c);
+    }
+
+    function buildOcrCanvases(img) {
+      var w = img.width || img.naturalWidth;
+      var h = img.height || img.naturalHeight;
+      if (!w || !h) return [];
+      var search = cropRect(w, h, 0.45, 0.25);
+      var tmp = document.createElement("canvas");
+      tmp.width = search.w;
+      tmp.height = search.h;
+      var tctx = tmp.getContext("2d", { willReadFrequently: true });
+      tctx.drawImage(img, search.x, search.y, search.w, search.h, 0, 0, search.w, search.h);
+      var id = tctx.getImageData(0, 0, search.w, search.h);
+      var bbox = findColorBBox(id.data, search.w, search.h);
+      var canvases = [];
+      if (bbox) {
+        var abs = { x: search.x + bbox.x, y: search.y + bbox.y, w: bbox.w, h: bbox.h };
+        var c1 = makeProcessedCrop(img, abs);
+        if (c1) canvases.push(c1);
+      }
+      var strip = cropRect(w, h, 0.50, 0.14);
+      var c2 = makeProcessedCrop(img, strip);
+      if (c2) canvases.push(c2);
+      return canvases;
+    }
+
+    async function rasterizePhoto(p) {
+      if (typeof createImageBitmap === "function" && p.file) {
+        try {
+          return await createImageBitmap(p.file, { imageOrientation: "from-image" });
+        } catch (e1) {
+          try { return await createImageBitmap(p.file); } catch (e2) {}
+        }
+      }
+      return await new Promise(function (resolve, reject) {
+        var im = new Image();
+        im.onload = function () { resolve(im); };
+        im.onerror = function () { reject(new Error("image-load")); };
+        im.src = p.url;
+      });
+    }
+
+    async function recognizeCanvas(worker, canvas, psm) {
+      await worker.setParameters({
+        tessedit_char_whitelist: "0123456789/-.:年月日 ",
+        tessedit_pageseg_mode: String(psm)
+      });
+      var result = await worker.recognize(canvas);
+      return parseStampText(result && result.data && result.data.text);
+    }
+
+    async function ocrOnePhoto(p, gen) {
+      if (gen !== ocrGen) return;
+      p.ocrStatus = "running";
+      refreshCard(p);
+      var bitmap = null;
+      try {
+        bitmap = await rasterizePhoto(p);
+        if (gen !== ocrGen) return;
+        var canvases = buildOcrCanvases(bitmap);
+        var worker = await ensureOcrWorker();
+        if (gen !== ocrGen) return;
+        var stamp = null;
+        var psms = [7, 6];
+        for (var i = 0; i < canvases.length && !stamp; i++) {
+          for (var j = 0; j < psms.length && !stamp; j++) {
+            try { stamp = await recognizeCanvas(worker, canvases[i], psms[j]); }
+            catch (e) { stamp = null; }
+            if (gen !== ocrGen) return;
+          }
+        }
+        if (gen !== ocrGen) return;
+        applyStampResult(p, stamp);
+      } catch (err) {
+        if (gen !== ocrGen) return;
+        if (ocrUnavailable) {
+          p.ocrStatus = "unavailable";
+          p.stampDate = "";
+          p.dateMismatch = false;
+        } else {
+          p.ocrStatus = "unsupported";
+          p.stampDate = "";
+          p.dateMismatch = false;
+        }
+      } finally {
+        if (bitmap && typeof bitmap.close === "function") {
+          try { bitmap.close(); } catch (e3) {}
+        }
+      }
+      if (gen === ocrGen) {
+        refreshCard(p);
+        if (previewEl.open) {
+          var cur = visibleIds[previewIndex];
+          if (cur === p.id) drawPreview();
+        }
+      }
+    }
+
+    function markAllUnavailable() {
+      for (var i = 0; i < photos.length; i++) {
+        if (!photos[i].stampDate && photos[i].ocrStatus !== "ok") {
+          photos[i].ocrStatus = "unavailable";
+          photos[i].dateMismatch = false;
+          refreshCard(photos[i]);
+        }
+      }
+      updateStats();
+    }
+
+    async function runOcrQueue() {
+      if (ocrRunning) return;
+      ocrRunning = true;
+      var gen = ocrGen;
+      try {
+        while (ocrQueue.length && gen === ocrGen) {
+          var p = ocrQueue.shift();
+          if (!p || p.ocrStatus === "ok") { ocrDone++; setOcrProgress(); continue; }
+          await ocrOnePhoto(p, gen);
+          if (gen !== ocrGen) break;
+          ocrDone++;
+          setOcrProgress();
+          updateStats();
+          await yieldToUi();
+        }
+      } catch (err) {
+        if (ocrUnavailable) markAllUnavailable();
+      } finally {
+        if (gen === ocrGen && !ocrQueue.length) setOcrProgress();
+        ocrRunning = false;
+        if (gen === ocrGen && ocrQueue.length) runOcrQueue();
+      }
+    }
+
+    function enqueueOcr(p) {
+      if (ocrUnavailable) {
+        p.ocrStatus = "unavailable";
+        return;
+      }
+      p.ocrStatus = "pending";
+      ocrQueue.push(p);
+      ocrTotal++;
+      setOcrProgress();
+      runOcrQueue();
+    }
+
+
     function filterLabel() {
       if (filter === "dated") return "有拍攝日期";
       if (filter === "undated") return "無拍攝日期";
+      if (filter === "mismatch") return "日期不一致";
       return "全部";
     }
 
@@ -1146,12 +1699,12 @@
     }
 
     function buildPhotoXlsx(list) {
-      var headers = ["序號", "檔名", "相對路徑", "拍攝日期", "拍攝時間", "拍攝日期時間", "無拍攝日期", "檔案日期", "日期來源"];
+      var headers = ["序號", "檔名", "相對路徑", "拍攝日期", "拍攝時間", "拍攝日期時間", "無拍攝日期", "畫面日期", "畫面時間", "畫面日期時間", "畫面與拍攝比較", "檔案日期", "日期來源"];
       var lastCol = colLetter(headers.length);
       var now = formatFileDate(Date.now());
-      var note = "匯出時間：" + now + "  ·  範圍：目前顯示嘅相片（篩選：" + filterLabel() + "）  ·  共 " + list.length + " 張。拍攝日期取自 EXIF，依檔案記錄顯示，無做時區轉換。檔案日期係裝置入面嘅檔案日期，唔等於拍攝日期。";
+      var note = "匯出時間：" + now + "  ·  範圍：目前顯示嘅相片（篩選：" + filterLabel() + "）  ·  共 " + list.length + " 張。拍攝日期取自 EXIF，依檔案記錄顯示，無做時區轉換。畫面日期取自相片右下角印住嘅文字。檔案日期係裝置入面嘅檔案日期，唔等於拍攝日期。";
 
-      var widths = [8, 36, 36, 14, 12, 22, 14, 22, 20];
+      var widths = [8, 36, 36, 14, 12, 22, 14, 14, 12, 22, 22, 22, 20];
       var colsXml = "<cols>";
       for (var w = 0; w < widths.length; w++) {
         colsXml += '<col min="' + (w + 1) + '" max="' + (w + 1) + '" width="' + widths[w] + '" customWidth="1"/>';
@@ -1173,6 +1726,11 @@
         var shot = splitShotDate(p.shotDate);
         var missing = p.shotDate ? "否" : "是";
         var style = p.shotDate ? 0 : 4;
+        var compare = "讀不到畫面日期";
+        if (p.dateMismatch) compare = "不一致";
+        else if (p.stampDate && p.shotDate) compare = "一致";
+        else if (p.stampDate && !p.shotDate) compare = "無拍攝日期可比較";
+        else if (p.ocrStatus === "pending" || p.ocrStatus === "running" || !p.ocrStatus) compare = "畫面日期讀取中";
         var values = [
           String(i + 1),
           p.name || "",
@@ -1181,12 +1739,18 @@
           shot.time,
           p.shotDate || "",
           missing,
+          p.stampDate || "",
+          p.stampTime || "",
+          formatStampDisplay(p),
+          compare,
           p.fileDate || "",
           p.shotDate ? (p.sourceTag || "") : ""
         ];
         var cells = [];
         for (var c = 0; c < values.length; c++) {
-          var st = (c === 6 && !p.shotDate) ? 4 : (c === 0 ? 5 : style);
+          var st = style;
+          if (c === 0) st = 5;
+          if ((c === 6 && !p.shotDate) || (c === 10 && p.dateMismatch)) st = 4;
           cells.push(inlineCell(colLetter(c + 1) + String(i + 4), values[c], st));
         }
         rows.push("<row r=\"" + (i + 4) + "\">" + cells.join("") + "</row>");
@@ -1361,8 +1925,14 @@
             shotDate: shot,
             sourceTag: sourceLabel(parsed),
             url: url,
-            thumbOk: false
+            file: file,
+            thumbOk: false,
+            stampDate: "",
+            stampTime: "",
+            ocrStatus: ocrUnavailable ? "unavailable" : "pending",
+            dateMismatch: false
           });
+          enqueueOcr(photos[photos.length - 1]);
         }));
         done = Math.min(start + BATCH, total);
         setProgress(done, total);
@@ -1382,6 +1952,7 @@
 
       loading = false;
       setProgress(0, 0);
+      setOcrProgress();
       renderGrid();
     }
 
@@ -1515,6 +2086,10 @@
       }
       for (var j = 0; j < entries.length; j++) await walkEntry(entries[j], acc);
       return acc;
+    }
+
+    if (ocrBlockedByFileProtocol()) {
+      showOcrHint("用檔案直接開啟時，通常唔能讀取畫面日期。請改用網頁版：https://davychan188.github.io/photo-date-check/");
     }
 
     window.addEventListener("beforeunload", function () {
